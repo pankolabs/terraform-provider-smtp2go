@@ -5,6 +5,17 @@ Registers a sender domain without automatic verification or a tracking certifica
 ```hcl
 resource "smtp2go_sender_domain" "mail" {
   domain = "example.com"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+output "sender_cnames" {
+  value = {
+    (smtp2go_sender_domain.mail.dkim_name)        = smtp2go_sender_domain.mail.dkim_value
+    (smtp2go_sender_domain.mail.return_path_name) = smtp2go_sender_domain.mail.return_path_value
+  }
 }
 ```
 
@@ -16,8 +27,10 @@ The required string `domain` is a lowercase domain name. Changing it replaces th
 | `return_path_name`, `return_path_value` | Return-path CNAME hostname and target |
 | `verified` | True when both records were verified at the last refresh |
 
+Grant `/domain/view` for refresh, `/domain/add` for registration and `/domain/remove` only if deletion is intended. After registration, publish both output entries as CNAMEs. The keys are hostnames and the values are targets. Add [verification](sender_domain_verification.md) once DNS resolves.
+
 ## Import
 
 ```sh
-terraform import smtp2go_sender_domain.mail example.com
+tofu import smtp2go_sender_domain.mail example.com
 ```

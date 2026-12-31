@@ -17,7 +17,7 @@ tofu import smtp2go_smtp_user.mailer mailer@example.com
 - `username` is required and immutable. The provider marks it sensitive.
 - `password_env` names a dedicated environment variable matching `SMTP2GO_SMTP_PASSWORD_[A-Z0-9_]+`. Set the variable in your runner through a secret manager. Only the variable name enters the configuration and state.
 - `status` accepts `allowed`, `blocked` or `sandbox`. The API defaults new users to `allowed`.
-- `open_tracking_enabled`, `click_tracking_enabled`, `feedback_enabled` and `archive_enabled` are optional booleans. Omitted settings follow the account.
+- `open_tracking_enabled`, `click_tracking_enabled`, `feedback_enabled` and `archive_enabled` are optional booleans. Omit a setting to keep its current value on an existing user.
 - `allow_update` and `allow_destroy` default to false. Apply `allow_destroy = true` separately before removing the resource to permit `/users/smtp/remove`.
 
 The provider reads `sending_allowed`, `custom_ratelimit`, `custom_ratelimit_value` and `custom_ratelimit_period` from SMTP2GO. It records the provider key's username in `manager_username`. After changing the provider key, verify the account and reimport the user.
@@ -34,6 +34,6 @@ resource "smtp2go_smtp_user" "trial" {
 }
 ```
 
-To edit settings, set `allow_update = true`. The provider sends the username and only the changed settings in a PATCH request. It reads the settings back to verify the edit. The provider reads `password_env` only during creation. Changing that variable does not rotate an existing password.
+To edit settings, grant `/users/smtp/edit` and set `allow_update = true`. The provider sends the username and only the changed settings in a PATCH request. It reads the settings back to verify the edit. The provider reads `password_env` only during creation. Changing that variable does not rotate an existing password.
 
 If verification fails after a write, inspect the account before retrying. Import any successfully created user.
