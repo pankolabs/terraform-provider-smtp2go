@@ -41,6 +41,7 @@ func (smtpProvider) DataSources(context.Context) []func() datasource.DataSource 
 }
 func (smtpProvider) Resources(context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
+		func() resource.Resource { return &apiKey{} },
 		func() resource.Resource { return &sender{} },
 		func() resource.Resource { return &sender{verification: true} },
 	}

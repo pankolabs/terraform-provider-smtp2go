@@ -61,11 +61,15 @@ func (c *client) post(ctx context.Context, op, name string) (*result, error) {
 }
 
 func (c *client) request(ctx context.Context, op string, params map[string]any, out any) error {
+	return c.do(ctx, http.MethodPost, op, params, out)
+}
+
+func (c *client) do(ctx context.Context, method, op string, params map[string]any, out any) error {
 	body, err := json.Marshal(params)
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.smtp2go.com/v3/"+op, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, method, "https://api.smtp2go.com/v3/"+op, bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
@@ -78,6 +82,10 @@ func (c *client) request(ctx context.Context, op string, params map[string]any, 
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("%s returned HTTP %d", op, resp.StatusCode)
+	}
+	// Key removal may return HTTP 200 without data. The caller verifies inventory.
+	if out == nil {
+		return nil
 	}
 	var envelope struct {
 		Data json.RawMessage `json:"data"`
