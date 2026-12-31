@@ -1,18 +1,18 @@
 # Terraform provider for SMTP2GO
 
-Manage SMTP2GO sender domains and API keys with Terraform or OpenTofu. The provider returns the DKIM and return-path CNAMEs for your DNS provider and can wait for SMTP2GO to confirm both records.
+Manage SMTP2GO sender domains, API keys, SMTP users and webhooks with Terraform or OpenTofu. The provider returns the DKIM and return-path CNAMEs for your DNS provider and can wait for SMTP2GO to confirm both records.
 
-## Install v0.3.0
+## Install v0.4.0
 
-Download the ZIP for your platform and the SHA256SUMS file from [GitHub Releases](https://github.com/pankolabs/terraform-provider-smtp2go/releases/tag/v0.3.0). This release uses a filesystem mirror. The provider address below identifies the package in that mirror.
+Download the ZIP for your platform and the SHA256SUMS file from [GitHub Releases](https://github.com/pankolabs/terraform-provider-smtp2go/releases/tag/v0.4.0). This release uses a filesystem mirror. The provider address below identifies the package in that mirror.
 
 On Linux AMD64, run these commands in the download directory.
 
 ```sh
-sha256sum --ignore-missing -c terraform-provider-smtp2go_0.3.0_SHA256SUMS
+sha256sum --ignore-missing -c terraform-provider-smtp2go_0.4.0_SHA256SUMS
 dir="$HOME/.terraform.d/plugins/registry.terraform.io/pankolabs/smtp2go"
 mkdir -p "$dir"
-cp terraform-provider-smtp2go_0.3.0_linux_amd64.zip "$dir/"
+cp terraform-provider-smtp2go_0.4.0_linux_amd64.zip "$dir/"
 ```
 
 Set `SMTP2GO_API_KEY` in your environment. Grant access to `/domain/view` for reads, `/domain/add` for registration, `/domain/verify` for verification and `/domain/remove` only if you intend to allow removal.
@@ -22,7 +22,7 @@ terraform {
   required_providers {
     smtp2go = {
       source  = "registry.terraform.io/pankolabs/smtp2go"
-      version = "0.3.0"
+      version = "0.4.0"
     }
   }
 }
@@ -55,10 +55,27 @@ Use [smtp2go_permissions](docs/data-sources/permissions.md) to inspect the curre
 
 ## Development
 
-Run `go test ./...` and `go vet ./...`. Tests use a fake HTTP transport. Build the release archives with `sh release.sh 0.3.0` using Go 1.27.3, zip and GNU coreutils.
+Run `go test ./...` and `go vet ./...`. Tests use a fake HTTP transport. Build the release archives with `sh release.sh 0.4.0` using Go 1.27.3, zip and GNU coreutils.
 
 The tag workflow creates a draft. Verify the archives, sign the checksum file locally and attach the detached signature and public key before publishing.
 
 Use example domains and synthetic API responses in issues and pull requests. Keep API keys, state files, plans and debug logs private.
 
 This community provider is licensed under [MPL 2.0](LICENSE).
+
+## Import existing settings
+
+Use [key limits](docs/resources/api_key_limit.md) to manage a cap without putting a child credential in state. [SMTP users](docs/resources/smtp_user.md) start with edits and removal disabled on import. [Webhooks](docs/resources/webhook.md) require explicit sender filters.
+
+Inspect [SMTP users](docs/data-sources/smtp_users.md), [webhooks](docs/data-sources/webhooks.md) and [account settings](docs/data-sources/account_inventory.md) without modifying them. For a dedicated reader, set `SMTP2GO_INVENTORY_KEY` to a read-only credential and select the alias on each data source or protected resource. The alias chooses a credential. SMTP2GO enforces its permissions.
+
+```hcl
+provider "smtp2go" {
+  alias             = "reader"
+  use_inventory_key = true
+}
+
+data "smtp2go_smtp_users" "current" {
+  provider = smtp2go.reader
+}
+```

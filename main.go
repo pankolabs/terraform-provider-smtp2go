@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
+	ps "github.com/hashicorp/terraform-plugin-framework/provider/schema"
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -35,21 +36,43 @@ func (smtpProvider) Metadata(_ context.Context, _ provider.MetadataRequest, r *p
 	r.TypeName = "smtp2go"
 	r.Version = version
 }
-func (smtpProvider) Schema(context.Context, provider.SchemaRequest, *provider.SchemaResponse) {}
+func (smtpProvider) Schema(_ context.Context, _ provider.SchemaRequest, r *provider.SchemaResponse) {
+	r.Schema.Attributes = map[string]ps.Attribute{"use_inventory_key": ps.BoolAttribute{Optional: true}}
+}
 func (smtpProvider) DataSources(context.Context) []func() datasource.DataSource {
-	return []func() datasource.DataSource{func() datasource.DataSource { return &inventory{} }, func() datasource.DataSource { return &inventory{permissions: true} }}
+	return []func() datasource.DataSource{
+		func() datasource.DataSource { return &smtpUsers{} },
+		func() datasource.DataSource { return &webhooks{} },
+		func() datasource.DataSource { return &accountInventory{} },
+		func() datasource.DataSource { return &inventory{} }, func() datasource.DataSource { return &inventory{permissions: true} }}
 }
 func (smtpProvider) Resources(context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
 		func() resource.Resource { return &apiKey{} },
+		func() resource.Resource { return &keyLimit{} },
+		func() resource.Resource { return &smtpUser{} },
+		func() resource.Resource { return &webhook{} },
 		func() resource.Resource { return &sender{} },
 		func() resource.Resource { return &sender{verification: true} },
 	}
 }
-func (smtpProvider) Configure(_ context.Context, _ provider.ConfigureRequest, r *provider.ConfigureResponse) {
-	key := strings.TrimSpace(os.Getenv("SMTP2GO_API_KEY"))
+func (smtpProvider) Configure(ctx context.Context, q provider.ConfigureRequest, r *provider.ConfigureResponse) {
+	var inventory types.Bool
+	r.Diagnostics.Append(q.Config.GetAttribute(ctx, path.Root("use_inventory_key"), &inventory)...)
+	if r.Diagnostics.HasError() {
+		return
+	}
+	if inventory.IsUnknown() {
+		r.Diagnostics.AddError("Unknown credential selector", "Specify use_inventory_key before planning.")
+		return
+	}
+	env := "SMTP2GO_API_KEY"
+	if inventory.ValueBool() {
+		env = "SMTP2GO_INVENTORY_KEY"
+	}
+	key := strings.TrimSpace(os.Getenv(env))
 	if key == "" {
-		r.Diagnostics.AddError("Missing credential", "Set SMTP2GO_API_KEY.")
+		r.Diagnostics.AddError("Missing credential", "Set "+env+".")
 		return
 	}
 	r.ResourceData = &client{key: key, http: &http.Client{Timeout: 60 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
