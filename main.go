@@ -36,7 +36,9 @@ func (smtpProvider) Metadata(_ context.Context, _ provider.MetadataRequest, r *p
 	r.Version = version
 }
 func (smtpProvider) Schema(context.Context, provider.SchemaRequest, *provider.SchemaResponse) {}
-func (smtpProvider) DataSources(context.Context) []func() datasource.DataSource               { return nil }
+func (smtpProvider) DataSources(context.Context) []func() datasource.DataSource {
+	return []func() datasource.DataSource{func() datasource.DataSource { return &inventory{} }, func() datasource.DataSource { return &inventory{permissions: true} }}
+}
 func (smtpProvider) Resources(context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
 		func() resource.Resource { return &sender{} },
@@ -50,6 +52,7 @@ func (smtpProvider) Configure(_ context.Context, _ provider.ConfigureRequest, r 
 		return
 	}
 	r.ResourceData = &client{key: key, http: &http.Client{Timeout: 60 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	r.DataSourceData = r.ResourceData
 }
 
 type sender struct {

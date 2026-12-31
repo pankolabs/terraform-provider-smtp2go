@@ -47,35 +47,46 @@ func (c *client) post(ctx context.Context, op, name string) (*result, error) {
 	if op == "add" || op == "verify" {
 		params["requisition_ssl"] = false
 	}
-	body, err := json.Marshal(params)
-	if err != nil {
+	var data result
+	if err := c.request(ctx, "domain/"+op, params, &data); err != nil {
 		return nil, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.smtp2go.com/v3/domain/"+op, bytes.NewReader(body))
+	if data.Error != "" || data.Code != "" {
+		return nil, fmt.Errorf("domain/%s rejected the request", op)
+	}
+	if op == "remove" && data.Domains == nil {
+		return nil, errors.New("missing domains in remove response")
+	}
+	return &data, nil
+}
+
+func (c *client) request(ctx context.Context, op string, params map[string]any, out any) error {
+	body, err := json.Marshal(params)
 	if err != nil {
-		return nil, err
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.smtp2go.com/v3/"+op, bytes.NewReader(body))
+	if err != nil {
+		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Smtp2go-Api-Key", c.key)
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("domain/%s request failed", op)
+		return fmt.Errorf("%s request failed", op)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("domain/%s returned HTTP %d", op, resp.StatusCode)
+		return fmt.Errorf("%s returned HTTP %d", op, resp.StatusCode)
 	}
 	var envelope struct {
-		Data *result `json:"data"`
+		Data json.RawMessage `json:"data"`
 	}
-	// API errors can echo caller input. Keep response bodies out of diagnostics.
-	if json.NewDecoder(resp.Body).Decode(&envelope) != nil || envelope.Data == nil || envelope.Data.Error != "" || envelope.Data.Code != "" {
-		return nil, fmt.Errorf("domain/%s returned an error or invalid response", op)
+	// Errors can echo caller input. Keep response bodies out of diagnostics.
+	if json.NewDecoder(resp.Body).Decode(&envelope) != nil || len(envelope.Data) == 0 || string(envelope.Data) == "null" || json.Unmarshal(envelope.Data, out) != nil {
+		return fmt.Errorf("%s returned an error or invalid response", op)
 	}
-	if op == "remove" && envelope.Data.Domains == nil {
-		return nil, errors.New("missing domains in remove response")
-	}
-	return envelope.Data, nil
+	return nil
 }
 
 func (c *client) lookup(ctx context.Context, name string) (*domain, error) {

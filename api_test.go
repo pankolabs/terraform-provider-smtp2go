@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"io"
 	"net/http"
 	"strings"
@@ -92,6 +94,44 @@ func TestNames(t *testing.T) {
 	for _, name := range []string{"", "*.example.com", "https://example.com", "-bad.com", "example.com.", strings.Repeat("a", 64) + ".com"} {
 		if validName(name) {
 			t.Fatal(name)
+		}
+	}
+}
+
+func TestInventoryState(t *testing.T) {
+	const row = `{"username":"api-EXAMPLE12345","api_key":"never-persist","description":"never-persist","status":"allowed","sending_status":"allowed","endpoints":["/email/send"],"custom_ratelimit":true,"custom_ratelimit_value":10,"custom_ratelimit_period":"1 day"}`
+	for _, tc := range []struct {
+		permissions bool
+		route, data string
+	}{
+		{false, "/v3/api_keys/view", "[" + row + "]"},
+		{true, "/v3/api_keys/permissions", `["/domain/view"]`},
+	} {
+		i := inventory{permissions: tc.permissions, api: fake(t, func(op string, body map[string]any) string {
+			if op != tc.route || len(body) != 0 {
+				t.Fatal("unexpected request")
+			}
+			return `{"data":` + tc.data + `}`
+		})}
+		var schema datasource.SchemaResponse
+		ctx := context.Background()
+		i.Schema(ctx, datasource.SchemaRequest{}, &schema)
+		var r datasource.ReadResponse
+		r.State.Schema = schema.Schema
+		r.State.Raw = tftypes.NewValue(schema.Schema.Type().TerraformType(ctx), nil)
+		i.Read(ctx, datasource.ReadRequest{}, &r)
+		if r.Diagnostics.HasError() {
+			t.Fatal(r.Diagnostics)
+		}
+		state := r.State.Raw.String()
+		if strings.Contains(state, "never-persist") || !strings.Contains(state, map[bool]string{true: "/domain/view", false: "/email/send"}[tc.permissions]) {
+			t.Fatal("invalid state")
+		}
+	}
+	for _, bad := range []string{"[" + row + "," + row + "]", "null", `{"error":"never-persist"}`, "[" + strings.Replace(row, "EXAMPLE12345", "EXAMPLE12345never-persist", 1) + "]"} {
+		c := fake(t, func(string, map[string]any) string { return `{"data":` + bad + `}` })
+		if _, err := c.keys(context.Background()); err == nil || strings.Contains(err.Error(), "never-persist") {
+			t.Fatal("expected sanitized error")
 		}
 	}
 }
