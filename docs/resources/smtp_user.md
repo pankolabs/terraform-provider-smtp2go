@@ -34,6 +34,6 @@ resource "smtp2go_smtp_user" "trial" {
 }
 ```
 
-SMTP2GO can generate a password when an edit leaves it blank. To change settings, set `allow_update = true` and provide the current password through `password_env`. The provider checks that the password matches the one returned by the API before calling `/users/smtp/edit`. **If the account hides passwords, edits are blocked.** Changing the environment variable alone never rotates the password.
+To edit settings, set `allow_update = true`. The provider sends the username and only the changed settings in a PATCH request. It reads the settings back to verify the edit. The provider reads `password_env` only during creation. Changing that variable does not rotate an existing password.
 
 If verification fails after a write, inspect the account before retrying. Import any successfully created user.

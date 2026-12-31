@@ -2,17 +2,17 @@
 
 Manage SMTP2GO sender domains, API keys, SMTP users and webhooks with Terraform or OpenTofu. The provider returns the DKIM and return-path CNAMEs for your DNS provider and can wait for SMTP2GO to confirm both records.
 
-## Install v0.4.0
+## Install v0.4.1
 
-Download the ZIP for your platform and the SHA256SUMS file from [GitHub Releases](https://github.com/pankolabs/terraform-provider-smtp2go/releases/tag/v0.4.0). This release uses a filesystem mirror. The provider address below identifies the package in that mirror.
+Download the ZIP for your platform and the SHA256SUMS file from [GitHub Releases](https://github.com/pankolabs/terraform-provider-smtp2go/releases/tag/v0.4.1). This release uses a filesystem mirror. The provider address below identifies the package in that mirror.
 
 On Linux AMD64, run these commands in the download directory.
 
 ```sh
-sha256sum --ignore-missing -c terraform-provider-smtp2go_0.4.0_SHA256SUMS
+sha256sum --ignore-missing -c terraform-provider-smtp2go_0.4.1_SHA256SUMS
 dir="$HOME/.terraform.d/plugins/registry.terraform.io/pankolabs/smtp2go"
 mkdir -p "$dir"
-cp terraform-provider-smtp2go_0.4.0_linux_amd64.zip "$dir/"
+cp terraform-provider-smtp2go_0.4.1_linux_amd64.zip "$dir/"
 ```
 
 Set `SMTP2GO_API_KEY` in your environment. Grant access to `/domain/view` for reads, `/domain/add` for registration, `/domain/verify` for verification and `/domain/remove` only if you intend to allow removal.
@@ -22,7 +22,7 @@ terraform {
   required_providers {
     smtp2go = {
       source  = "registry.terraform.io/pankolabs/smtp2go"
-      version = "0.4.0"
+      version = "0.4.1"
     }
   }
 }
@@ -55,7 +55,7 @@ Use [smtp2go_permissions](docs/data-sources/permissions.md) to inspect the curre
 
 ## Development
 
-Run `go test ./...` and `go vet ./...`. Tests use a fake HTTP transport. Build the release archives with `sh release.sh 0.4.0` using Go 1.27.3, zip and GNU coreutils.
+Run `go test ./...` and `go vet ./...`. Tests use a fake HTTP transport. Build the release archives with `sh release.sh 0.4.1` using Go 1.27.3, zip and GNU coreutils.
 
 The tag workflow creates a draft. Verify the archives, sign the checksum file locally and attach the detached signature and public key before publishing.
 

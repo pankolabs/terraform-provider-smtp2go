@@ -21,6 +21,7 @@ func TestSMTPUser(t *testing.T) {
 	secret := strings.Repeat("synthetic", 3)
 	row := map[string]any{"username": name, "status": "allowed", "email_password": secret, "description": secret, "sending_allowed": true, "custom_ratelimit": false}
 	exists := true
+	ignorePatch := false
 	edits, deletes, creates := 0, 0, 0
 	api := &client{key: "api-" + strings.Repeat("A", 32), http: &http.Client{Transport: smtpTransport(func(req *http.Request) (*http.Response, error) {
 		var body map[string]any
@@ -37,11 +38,13 @@ func TestSMTPUser(t *testing.T) {
 				rows = append(rows, row)
 			}
 		case "/v3/users/smtp/edit":
-			if req.Method != "PATCH" || len(body) != 3 || body["username"] != name || body["email_password"] != secret || body["status"] != "blocked" {
+			if req.Method != "PATCH" || len(body) != 2 || body["username"] != name || body["status"] != "blocked" && body["status"] != "sandbox" {
 				t.Fatal("unexpected PATCH")
 			}
 			edits++
-			row["status"] = "blocked"
+			if !ignorePatch {
+				row["status"] = body["status"]
+			}
 		case "/v3/users/smtp/remove":
 			if len(body) != 1 || body["username"] != name {
 				t.Fatal("unexpected remove")
@@ -113,23 +116,27 @@ func TestSMTPUser(t *testing.T) {
 		}
 	}
 	s.Status = types.StringValue("blocked")
-	s.PasswordEnv = types.StringValue(env)
-	t.Setenv(env, secret)
-	update(true)
-	s.Update = types.BoolValue(true)
 	delete(row, "email_password")
 	update(true)
-	row["email_password"] = "different"
-	update(true)
-	row["email_password"] = secret
 	if edits != 0 {
 		t.Fatal("unguarded edit")
 	}
+	s.Update = types.BoolValue(true)
 	update(false)
+	s.PasswordEnv = types.StringValue(env)
+	t.Setenv(env, secret)
 	s.Destroy = types.BoolValue(true)
 	update(false)
 	if edits != 1 {
 		t.Fatal("local change edited remote user")
+	}
+	s.Status = types.StringValue("sandbox")
+	ignorePatch = true
+	update(true)
+	ignorePatch = false
+	update(false)
+	if edits != 3 {
+		t.Fatal("missing settings-only edit")
 	}
 	removed = resource.DeleteResponse{}
 	u.Delete(ctx, resource.DeleteRequest{State: state}, &removed)

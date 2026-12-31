@@ -175,14 +175,14 @@ func (u *smtpUser) write(ctx context.Context, old *smtpState, s smtpState, state
 	}
 	name := s.Username.ValueString()
 	password := ""
-	if mutate {
+	if create {
 		password = os.Getenv(s.PasswordEnv.ValueString())
 		if strings.TrimSpace(password) == "" || password == u.api.key {
 			d.AddError("Missing SMTP password", "Set password_env to the name of a populated, dedicated SMTP password variable.")
 			return
 		}
 	}
-	users, matched, err := u.api.smtpInventory(ctx, name, password)
+	users, _, err := u.api.smtpInventory(ctx, "", "")
 	if err != nil {
 		d.AddError("Cannot check SMTP user", err.Error())
 		return
@@ -198,9 +198,6 @@ func (u *smtpUser) write(ctx context.Context, old *smtpState, s smtpState, state
 	} else if !exists {
 		d.AddError("Missing SMTP user", "Refresh the account before making changes.")
 		return
-	} else if mutate && !matched {
-		d.AddError("Cannot verify current SMTP password", "The API must return the current password and it must match the environment variable before editing.")
-		return
 	}
 	if mutate {
 		method, op := http.MethodPatch, "users/smtp/edit"
@@ -208,12 +205,16 @@ func (u *smtpUser) write(ctx context.Context, old *smtpState, s smtpState, state
 			method, op = http.MethodPost, "users/smtp/add"
 		}
 		params["username"] = name
-		params["email_password"] = password
+		// SMTP2GO hides passwords on reads. PATCH only the changed settings.
+		if create {
+			params["email_password"] = password
+		}
 		var result json.RawMessage
 		if err := u.api.do(ctx, method, op, params, &result); err != nil {
 			d.AddError("Cannot save SMTP user", err.Error()+". Check the account before retrying.")
 			return
 		}
+		var matched bool
 		users, matched, err = u.api.smtpInventory(ctx, name, password)
 		info, exists = users[name]
 		if create && !matched {
@@ -226,7 +227,7 @@ func (u *smtpUser) write(ctx context.Context, old *smtpState, s smtpState, state
 			}
 			matched = json.Unmarshal(result, &added) == nil && len(added.Results) == 1 && added.Results[0].Username == name && added.Results[0].Password == password
 		}
-		if err != nil || !exists || !matched {
+		if err != nil || !exists || (create && !matched) {
 			d.AddError("Cannot verify SMTP user", "Check the username and password in the account before retrying.")
 			return
 		}
