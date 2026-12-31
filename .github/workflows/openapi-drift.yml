@@ -1,0 +1,43 @@
+name: SMTP2GO API drift
+on:
+  schedule:
+    - cron: '17 8 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency: smtp2go-openapi
+
+jobs:
+  check:
+    if: github.repository == 'pankolabs/terraform-provider-smtp2go' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Compare the public API with the reviewed baseline
+        id: compare
+        run: |
+          if ! python3 scripts/check_api.py > "$RUNNER_TEMP/report"; then
+            echo "Could not check SMTP2GO's public schema. Check the download and parser." > "$RUNNER_TEMP/report"
+            echo '<!-- smtp2go-drift-unavailable -->' >> "$RUNNER_TEMP/report"
+            echo "failed=true" >> "$GITHUB_OUTPUT"
+          fi
+          if test -s "$RUNNER_TEMP/report"; then
+            cat "$RUNNER_TEMP/report"
+            echo "alert=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No contract changes detected."
+          fi
+      - name: Notify the maintainer once per change
+        if: steps.compare.outputs.alert == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/notify.sh
+      - name: Mark an unavailable schema as a failed check
+        if: steps.compare.outputs.failed == 'true'
+        run: exit 1

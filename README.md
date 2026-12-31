@@ -53,6 +53,21 @@ Use [smtp2go_api_key](docs/resources/api_key.md) to create, import, update or re
 
 Use [smtp2go_permissions](docs/data-sources/permissions.md) to inspect the current key and [smtp2go_api_keys](docs/data-sources/api_keys.md) to review account permissions and sending limits. The account inventory requires `/api_keys/view`. Both data sources are read-only.
 
+## API change alerts
+
+On the first day of each month at 08:17 UTC, a GitHub-hosted runner compares
+[SMTP2GO’s published API](https://developers.smtp2go.com/reference/general-api-resources)
+with the fingerprints in `scripts/smtp2go.json`. It uses no mail account credentials.
+The check opens an issue for new, removed or changed paths, shared settings or
+a failed schema download. A different result triggers a comment on the open issue.
+Close the issue after reviewing the changes.
+
+Run `python3 scripts/check_api.py` to list affected paths. Review the upstream
+definitions and update provider tests before running
+`python3 scripts/check_api.py --refresh`. Commit the reviewed baseline.
+The comparison ignores documentation and examples. It cannot detect undocumented
+server behavior.
+
 ## Development
 
 Run `go test ./...` and `go vet ./...`. Tests use a fake HTTP transport. Build the release archives with `sh release.sh 0.4.1` using Go 1.27.3, zip and GNU coreutils.
